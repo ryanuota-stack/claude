@@ -15,7 +15,7 @@ from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
 MASTER_COLS = [
-    "asset_id", "source_id", "batch_id", "status", "flags",
+    "asset_id", "source_id", "batch_id", "status", "flags", "missing_sizes",
     "original_filename", "original_path", "original_link", "original_drive_id",
     "original_checksum", "original_dimensions",
     "new_filename", "new_path", "new_link", "new_drive_id",
@@ -39,7 +39,7 @@ CAMPAIGN_COLS = ["slug", "display_name", "aliases", "active", "preset_group"]
 PRESET_COLS = ["id", "media", "format", "width", "height", "fit", "max_size", "allow_upscale",
                "groups"]
 RUNLOG_COLS = ["batch_id", "started_at", "duration_s", "mode", "scanned", "new_outputs",
-               "already_done", "review", "skipped", "errors", "over_limit"]
+               "already_done", "review", "skipped", "errors", "over_limit", "missing_sizes"]
 
 TABS = {
     "Master": MASTER_COLS,

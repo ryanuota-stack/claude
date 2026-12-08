@@ -73,7 +73,7 @@ def test_apply_end_to_end(workspace):
     # never upscale silently: small.jpg (800x1200) skipped for both presets
     assert "small.jpg" not in by_src
     kinds = {(i["original_filename"], i["kind"]) for i in cat.issues}
-    assert ("small.jpg", "skipped_too_small") in kinds
+    assert ("small.jpg", "missing_size") in kinds
     assert ("notes.psd", "skipped_unsupported") in kinds
 
     # AC4: names match the regex, no duplicates
@@ -99,6 +99,31 @@ def test_apply_end_to_end(workspace):
     wb = load_workbook(workspace["catalog"])
     assert wb["Master"].freeze_panes == "A2" and wb["Master"].auto_filter.ref
     assert {"Master", "Review Queue", "Issues", "Games", "Campaigns", "Presets", "Run Log"} <= set(wb.sheetnames)
+
+
+@needs_ffmpeg
+def test_landscape_video_reports_missing_vertical(workspace):
+    import yaml
+    c = yaml.safe_load(workspace["config"].read_text())
+    c["presets"].append({"id": "vid-story-480x854", "width": 480, "height": 854, "fit": "cover",
+                         "format": "mp4", "max_mb": 5})
+    c["preset_groups"]["default"].append("vid-story-480x854")
+    workspace["config"].write_text(yaml.safe_dump(c))
+    make_video(workspace["inbox"] / "T" / "Summer Sale" / "DQ to SPC" / "land.mp4", (1280, 720))
+    res, logs = run(workspace, apply=True)
+    rows = Catalog(workspace["catalog"]).master
+    assert [r["preset_id"] for r in rows] == ["vid-sq-480"]  # square made, vertical not
+    assert rows[0]["missing_sizes"] == "vid-story-480x854"
+    assert any("MISSING SIZE" in line and "no vid-story-480x854" in line for line in logs)
+
+    import contextlib
+    import io
+
+    from creative_pipeline.cli import main
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        main(["-c", str(workspace["config"]), "missing", "--preset", "vid-story-480x854"])
+    assert "land.mp4" in out.getvalue() and "1.19x upscaling" in out.getvalue()
 
 
 def test_rerun_is_idempotent(workspace):  # AC6

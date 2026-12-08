@@ -64,6 +64,7 @@ class PlannedOutput:
     focal: tuple[float, float]
     upscaled: bool = False
     supersedes: list[str] = field(default_factory=list)  # asset_ids
+    missing_sizes: list[str] = field(default_factory=list)  # presets this source can't fill
     video_info: video.VideoInfo | None = None
 
 
@@ -408,6 +409,8 @@ class Pipeline:
             focal = _focal(rrow)
 
             work_count += 1
+            missing: list[str] = []
+            first_planned = len(res.planned)
             for preset in presets:
                 if sf.media == "video":
                     out_dims = video.output_size(vinfo, preset)
@@ -418,8 +421,9 @@ class Pipeline:
                 upscaled = False
                 if preset.resizes and imaging.is_upscale(*src_dims, preset.width, preset.height, preset.fit):
                     if not preset.allow_upscale:
-                        issue(sf, "skipped_too_small",
-                              f"source {src_dims[0]}x{src_dims[1]} would need "
+                        missing.append(preset.id)
+                        issue(sf, "missing_size",
+                              f"no {preset.id}: source {src_dims[0]}x{src_dims[1]} would need "
                               f"{imaging.scale_factor(*src_dims, preset.width, preset.height, preset.fit):.2f}x "
                               f"upscaling for {preset.width}x{preset.height} "
                               f"(set allow_upscale on the preset to allow)", preset.id)
@@ -440,6 +444,8 @@ class Pipeline:
                     out_dims=out_dims, name=name, rel_dir=rel_dir, out_path=out_path, focal=focal,
                     upscaled=upscaled, supersedes=supersedes, video_info=vinfo,
                 ))
+            for po in res.planned[first_planned:]:
+                po.missing_sizes = missing
 
         if plan_csv:
             res.plan_csv = self._write_plan(plan_csv, res)
@@ -487,6 +493,7 @@ class Pipeline:
             "new_outputs": len(res.written), "already_done": res.already_done,
             "review": len(res.review_added), "skipped": sum(1 for x in res.issues if x["kind"].startswith("skipped")),
             "errors": res.errors, "over_limit": res.over_limit,
+            "missing_sizes": sum(1 for x in res.issues if x["kind"] == "missing_size"),
         }
         delta = {
             "master_new": res.written, "superseded": sorted(superseded),
@@ -557,6 +564,7 @@ class Pipeline:
                 po.team, po.preset.id, po.preset.format, po.preset.media]
         return {
             "source_id": po.source_id, "status": "active", "flags": ", ".join(flags),
+            "missing_sizes": ", ".join(po.missing_sizes),
             "original_filename": po.sf.path.name, "original_path": po.sf.original_path,
             "original_link": link_for(po.sf.path, src_id), "original_drive_id": src_id,
             "original_checksum": po.sf.checksum,
@@ -632,7 +640,9 @@ class Pipeline:
             log(f"  REVIEW  {r['original_path']}/{r['original_filename']}  "
                 f"({r['reason']}: {r['missing_fields'] or r['details']})")
         for r in res.issues:
-            if r["kind"] != "skipped_by_owner":
+            if r["kind"] == "missing_size":
+                log(f"  MISSING SIZE         {r['original_path']}/{r['original_filename']} — {r['details']}")
+            elif r["kind"] != "skipped_by_owner":
                 log(f"  {r['kind'].upper():<20} {r['original_path']}/{r['original_filename']} "
                     f"{r['preset_id']} {r['details']}")
         for r in res.written:
@@ -643,6 +653,7 @@ class Pipeline:
         verb = "Created" if apply else "Would create"
         log(f"{verb} {len(res.written) if apply else len(res.planned)} outputs · "
             f"{res.already_done} files already done · {len(res.review_added)} sent to review · "
+            f"{sum(1 for x in res.issues if x['kind'] == 'missing_size')} sizes missing · "
             f"{sum(1 for x in res.issues if x['kind'].startswith('skipped'))} skipped · "
             f"{res.errors} errors" + (f" · {res.over_limit} over size limit" if apply else ""))
         if res.plan_csv:

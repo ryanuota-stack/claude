@@ -20,6 +20,7 @@ Answers from the owner, and what the build does as a result. Where this file and
 | 13 | Team | First folder under the Inbox (`Inbox/<team>/...`), or `--team` per run. |
 | 14 | Incentive | Optional field (`inc` / `noninc`); dropped from the name when unknown. |
 | 15 | Transparent PNG → JPG | Flattened onto white (or the preset's `pad_color`). |
+| 17 | Too-small sources | Never upscaled. The size is recorded as **missing** for that asset (run summary, `missing_sizes` column on Master, Issues tab, `creative-pipeline missing`); other sizes are still made. |
 | 16 | Drive links | Read from Drive for Desktop's file ID attribute when present; otherwise a `file://` link that is upgraded to a Drive link on a later run once synced. |
 
 Still open (owner will fill in later): real preset sizes/limits, the Games and Campaigns lists,

@@ -69,6 +69,11 @@ creative-pipeline status
 ```
 Shows a summary of the last run.
 
+```bash
+creative-pipeline missing
+```
+Lists assets that couldn't get some sizes (e.g. no vertical).
+
 Useful flags: `--folder TeamX` (one subfolder only), `--team teamx`, `--campaign summer-sale-2026`,
 `--group compress-only` (no resizing, just compress + rename), `--limit 5`, `-v`.
 
@@ -105,8 +110,22 @@ step by step until the file fits. If it can't fit without going below the qualit
 (JPEG q60 / video CRF 30), the file is still made but flagged **`over_size_limit`** with a
 note saying it needs an override.
 
-Sources smaller than a preset are **not upscaled**. That size is skipped and logged in the
-**Issues** tab, unless the preset has `allow_upscale: true`.
+### Missing sizes
+
+Sources are **never upscaled**. If a source is too small for a size, for example a 1920×1080
+landscape video can't fill a 1080×1920 vertical without stretching, that size is **missing**
+for that asset. The other sizes are still made. You'll see this in three places:
+
+- the run summary: `MISSING SIZE  …/gameplay.mp4 — no vid-story-1080x1920: source 1920x1080 would need 1.78x upscaling`
+- the `missing_sizes` column on that asset's Master rows, so you can filter for it
+- the **Issues** tab, which you can also list with:
+
+```bash
+creative-pipeline missing --preset vid-story-1080x1920
+```
+
+If you do want stretching for a size, set `allow_upscale: true` on that preset. The output
+is then made and flagged `upscaled`.
 
 ### The spreadsheet
 
@@ -114,7 +133,7 @@ Sources smaller than a preset are **not upscaled**. That size is skipped and log
 |---|---|
 | Master | one row per output: old + new name, links, size, quality, tags, status, flags |
 | Review Queue | files waiting for you (missing info or possible duplicates) |
-| Issues | skipped files (unsupported, too small, skipped by you) and errors |
+| Issues | missing sizes, skipped files (unsupported, skipped by you) and errors |
 | Games / Campaigns | lookup tables you edit (codes, display names, aliases) |
 | Presets | read-only copy of the sizes in `config.yaml` |
 | Run Log | one row per run |

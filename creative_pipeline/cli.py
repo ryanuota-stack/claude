@@ -41,6 +41,8 @@ def main(argv: list[str] | None = None) -> int:
     _add_run_flags(run)
     sub.add_parser("review", help="list files waiting in the Review Queue")
     sub.add_parser("status", help="summary of the last run")
+    miss = sub.add_parser("missing", help="list files that couldn't produce some sizes (e.g. no vertical)")
+    miss.add_argument("--preset", help="only this size, e.g. vid-story-1080x1920")
     init = sub.add_parser("init", help="copy the example config here to get started")
     init.add_argument("dest", nargs="?", default=DEFAULT_CONFIG)
 
@@ -91,6 +93,26 @@ def main(argv: list[str] | None = None) -> int:
         print("\nFill in the columns in the sheet, save it, then run again.")
         return 0
 
+    if args.cmd == "missing":
+        superseded = {(r["original_path"], r["original_filename"], str(r["original_checksum"]))
+                      for r in catalog.master if r["status"] == "superseded"}
+        by_file: dict[str, list[str]] = {}
+        for r in catalog.issues:
+            if r["kind"] != "missing_size" or (args.preset and r["preset_id"] != args.preset):
+                continue
+            if (r["original_path"], r["original_filename"], str(r["original_checksum"])) in superseded:
+                continue  # an older version; the current one may be fine
+            by_file.setdefault(f"{r['original_path']}/{r['original_filename']}", []).append(r["details"])
+        if not by_file:
+            print("No missing sizes.")
+            return 0
+        print(f"{len(by_file)} file(s) are missing sizes:\n")
+        for f, details in sorted(by_file.items()):
+            print(f"  {f}")
+            for d in details:
+                print(f"      {d}")
+        return 0
+
     if args.cmd == "status":
         runs = catalog.tabs["Run Log"]
         if not runs:
@@ -99,7 +121,8 @@ def main(argv: list[str] | None = None) -> int:
         last = runs[-1]
         print(f"Last run {last['batch_id']} ({last['duration_s']}s): {last['new_outputs']} outputs, "
               f"{last['already_done']} already done, {last['review']} to review, "
-              f"{last['skipped']} skipped, {last['errors']} errors, {last['over_limit']} over size limit")
+              f"{last['skipped']} skipped, {last['errors']} errors, {last['over_limit']} over size limit, "
+              f"{last.get('missing_sizes') or 0} sizes missing")
         active = sum(1 for r in catalog.master if r["status"] == "active")
         print(f"Catalog: {len(catalog.master)} outputs ({active} active), "
               f"{len(catalog.review)} waiting for review, {cfg.catalog_path}")
