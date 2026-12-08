@@ -1,0 +1,88 @@
+# creative-pipeline config. Copy to config.yaml (`creative-pipeline init`) and edit.
+# Paths may use ~. Relative paths are relative to this file.
+
+# --- Where things live -------------------------------------------------------
+# Point these at folders inside Google Drive for Desktop so you own every file and
+# everything syncs. On a Mac that's usually:
+#   ~/Library/CloudStorage/GoogleDrive-<your google account>/My Drive/...
+sources:
+  - path: "~/Library/CloudStorage/GoogleDrive-YOUR_ACCOUNT/My Drive/Creatives/Inbox"
+    # output: defaults to a sibling folder "Inbox — Processed". Uncomment to override,
+    # e.g. to write to Downloads instead:
+    # output: "~/Downloads/Creatives — Processed"
+
+# The master spreadsheet (one file, several tabs). Keep it out of the Inbox.
+catalog_path: "~/Library/CloudStorage/GoogleDrive-YOUR_ACCOUNT/My Drive/Creatives/Creative Asset Master.xlsx"
+
+# Local working state (pending catalog rows if a save ever fails).
+state_dir: "~/.creative-pipeline"
+
+# --- Naming ------------------------------------------------------------------
+naming:
+  # Empty optional fields (e.g. incentive) are dropped along with their "_".
+  template: "{source_game}_{target_game}_{campaign}_{incentive}_{descriptor}_{width}x{height}_v{version}"
+  max_length: 150
+
+# Folders inside the output folder. Swap the order to group by game first:
+#   "{source_game}_{target_game}/{campaign}/{preset_id}"
+output_path_template: "{campaign}/{source_game}_{target_game}/{preset_id}"
+
+# --- Output sizes ------------------------------------------------------------
+# format: jpg | png | webp (images) or mp4 (video).
+# Leave out width/height to keep the original size and only compress + rename.
+# fit: cover = fill & crop around the centre | contain = fit whole image & pad.
+# max_kb / max_mb: size target. If it can't be reached without dropping below the
+# quality floor, the file is still made and flagged "over_size_limit" for an override.
+presets:
+  # images
+  - {id: sq-1080,          width: 1080, height: 1080, fit: cover, format: jpg, max_kb: 300}
+  - {id: story-1080x1920,  width: 1080, height: 1920, fit: cover, format: jpg, max_kb: 500}
+  - {id: banner-1200x628,  width: 1200, height: 628,  fit: cover, format: jpg, max_kb: 200}
+  - {id: img-original,                                             format: png, max_kb: 1000}
+  # video
+  - {id: vid-sq-1080,         width: 1080, height: 1080, fit: cover, format: mp4, max_mb: 30}
+  - {id: vid-story-1080x1920, width: 1080, height: 1920, fit: cover, format: mp4, max_mb: 30}
+  - {id: vid-land-1920x1080,  width: 1920, height: 1080, fit: cover, format: mp4, max_mb: 30}
+  - {id: vid-original,                                               format: mp4, max_mb: 50}
+
+# Which presets run. Each file only gets the presets matching its type (image/video).
+# A campaign can pick a group in the Campaigns tab; otherwise "default" is used.
+# Pick one for a whole run with: creative-pipeline run --group compress-only
+preset_groups:
+  default: [sq-1080, story-1080x1920, banner-1200x628,
+            vid-sq-1080, vid-story-1080x1920, vid-land-1920x1080]
+  compress-only: [img-original, vid-original]
+
+compression:
+  jpeg: {start: 85, step: 5, floor: 60}           # also used for webp
+  video: {start_crf: 23, floor_crf: 30, encoder_preset: medium, audio_bitrate: 128k}
+  # crf: lower = better quality/bigger. 23 looks the same as the source for most ads;
+  # 30 is the lowest quality we accept before flagging over_size_limit.
+
+# --- Reading metadata from folders and file names ----------------------------
+metadata:
+  required: [source_game, target_game, campaign]   # incentive is optional
+  # Team = first folder under the Inbox (Inbox/<team>/...). Override per run with --team.
+  team_from_folder: true
+  # If false, a game/campaign not listed in the Games/Campaigns tabs goes to review.
+  allow_unknown_games: false
+  allow_unknown_campaigns: false
+
+  # Regexes with named groups: source_game, target_game, campaign, incentive, descriptor, team.
+  # folder_rules match the folder path (relative to the Inbox, ending in "/").
+  folder_rules:
+    # .../GameA to GameB/...   or   .../GameA_to_GameB/...
+    - '(?:^|/)(?P<source_game>[^/_]+?)[ _-]+to[ _-]+(?P<target_game>[^/_]+?)/'
+  # filename_rules match the file name without extension.
+  filename_rules:
+    - '^(?P<source_game>[A-Za-z0-9]+)[ _-]+to[ _-]+(?P<target_game>[A-Za-z0-9]+)'
+  incentive_keywords:
+    inc: [inc, incent, incentivized, incentivised]
+    noninc: [noninc, non-inc, nonincent, non-incent, non-incentivized]
+
+# --- Seed lookup tables ------------------------------------------------------
+# Only used to fill the Games / Campaigns tabs the first time. After that, edit the tabs.
+games:
+  # - {code: GMA, display_name: "Game A", aliases: "game a, gamea, ga"}
+campaigns:
+  # - {slug: summer-sale-2026, display_name: "Summer Sale 2026", aliases: "summer sale, summersale", active: Y}
