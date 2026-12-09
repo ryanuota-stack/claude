@@ -43,6 +43,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="summary of the last run")
     miss = sub.add_parser("missing", help="list files that couldn't produce some sizes (e.g. no vertical)")
     miss.add_argument("--preset", help="only this size, e.g. vid-story-1080x1920")
+    sub.add_parser("check", help="audit every output against the catalog and the rules")
+    sb = sub.add_parser("sandbox", help="make a test folder full of sample files to try everything on")
+    sb.add_argument("dest", nargs="?", default="~/Desktop/creative-pipeline-test")
+    sb.add_argument("--step2", action="store_true",
+                    help="simulate a team re-sending a file and someone uploading a copy")
+    sb.add_argument("--no-video", action="store_true", help="skip sample videos")
     init = sub.add_parser("init", help="copy the example config here to get started")
     init.add_argument("dest", nargs="?", default=DEFAULT_CONFIG)
 
@@ -56,6 +62,29 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         shutil.copy(src, dest)
         print(f"Wrote {dest}. Edit the folder paths at the top, then run: creative-pipeline plan")
+        return 0
+
+    if args.cmd == "sandbox":
+        from . import sandbox
+        dest = Path(args.dest).expanduser()
+        if args.step2:
+            changed = sandbox.step2(dest)
+            print("Changed in the Inbox:\n  " + "\n  ".join(changed))
+            print(f"\nNow run:  creative-pipeline -c \"{dest / 'config.yaml'}\" run --apply")
+            return 0
+        try:
+            sandbox.build(dest, with_video=not args.no_video)
+        except FileExistsError as e:
+            print(e, file=sys.stderr)
+            return 1
+        if not args.no_video and not shutil.which("ffmpeg"):
+            print("Note: ffmpeg not found, so no sample videos were made (brew install ffmpeg).")
+        print(f"Sandbox ready in {dest}\n")
+        print(f"  cd \"{dest}\"")
+        print("  creative-pipeline plan            # look first, changes nothing")
+        print("  creative-pipeline run --apply     # do it")
+        print("  creative-pipeline check           # verify every output")
+        print("\nThen follow TESTING.md for the rest of the steps.")
         return 0
 
     try:
@@ -75,6 +104,17 @@ def main(argv: list[str] | None = None) -> int:
             print(str(e), file=sys.stderr)
             return 2
         return 1 if res.errors else 0
+
+    if args.cmd == "check":
+        from .check import run_checks
+        rep = run_checks(cfg)
+        for w in rep.warnings:
+            print(f"  NOTE  {w}")
+        for f in rep.failures:
+            print(f"  FAIL  {f}")
+        print(f"\nChecked {rep.checked} outputs: "
+              + ("all passed." if rep.ok else f"{len(rep.failures)} problem(s)."))
+        return 0 if rep.ok else 1
 
     catalog = Catalog(cfg.catalog_path)
     if args.cmd == "review":

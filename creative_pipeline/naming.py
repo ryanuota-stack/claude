@@ -100,6 +100,18 @@ def build_name(
     return name
 
 
+def fit_descriptor(template: str, meta: dict[str, object], sizes: list[tuple[int, int, str]],
+                   version: int, max_length: int = 150) -> str:
+    """Shorten the descriptor once, for the longest name, so every size of an asset shares it."""
+    desc = clean_field("descriptor", meta.get("descriptor")) or "asset"
+    for w, h, ext in sizes:
+        fields = {**meta, "descriptor": desc, "width": w, "height": h, "version": f"{int(version):02d}"}
+        over = len(render(template, fields)) + len(ext) + 1 - max_length
+        if over > 0:
+            desc = desc[: max(1, len(desc) - over)].rstrip("-") or desc[:1]
+    return desc
+
+
 def with_collision_suffix(descriptor: str, n: int) -> str:
     """hero -> hero-02, hero-03 ..."""
     return descriptor if n <= 1 else f"{descriptor}-{n:02d}"

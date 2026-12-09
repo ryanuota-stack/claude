@@ -16,7 +16,7 @@ from . import imaging, video
 from .config import IMAGE_EXTS, VIDEO_EXTS, Config, Preset, Source
 from .drivelinks import drive_id, link_for
 from .metadata import FIELDS, Lookups, parse
-from .naming import build_name, build_rel_dir, slugify, with_collision_suffix
+from .naming import build_name, build_rel_dir, fit_descriptor, slugify, with_collision_suffix
 
 IGNORED_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini", "Icon\r"}
 DUP_ACTIONS = {"replace", "keep", "skip"}
@@ -407,6 +407,16 @@ class Pipeline:
                         break
                     n += 1
             focal = _focal(rrow)
+            sizes = []
+            for preset in presets:
+                if sf.media == "video":
+                    sizes.append((*video.output_size(vinfo, preset), preset.ext))
+                elif preset.resizes:
+                    sizes.append((preset.width, preset.height, preset.ext))
+                else:
+                    sizes.append((*src_dims, preset.ext))
+            meta["descriptor"] = fit_descriptor(cfg.name_template, meta, sizes, version,
+                                                cfg.max_name_length)
 
             work_count += 1
             missing: list[str] = []

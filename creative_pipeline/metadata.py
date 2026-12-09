@@ -123,6 +123,11 @@ def _incentive_match(text: str, keywords: dict[str, list[str]]) -> tuple[str, st
     return None
 
 
+def _strip_run(slug: str, key: str) -> str:
+    """Remove one whole dash-delimited run `key` from `slug`."""
+    return f"-{slug}-".replace(f"-{key}-", "-", 1).strip("-")
+
+
 def detect_incentive(text: str, keywords: dict[str, list[str]]) -> str | None:
     m = _incentive_match(text, keywords)
     return m[1] if m else None
@@ -141,15 +146,20 @@ def parse(
 
     raw: dict[str, str] = {}
     origin: dict[str, str] = {}
+    stem_left = stem  # what's left of the file name once the parts we used are taken out
     for rule in cfg.rules:
         target = (folder + "/") if rule.applies_to == "path" else stem
         m = re.search(rule.pattern, target, flags=re.IGNORECASE)
         if not m:
             continue
+        used = False
         for k, v in m.groupdict().items():
             if v and k not in raw:
                 raw[k] = v.strip()
                 origin[k] = "folder" if rule.applies_to == "path" else "filename"
+                used = True
+        if used and rule.applies_to == "filename" and "descriptor" not in m.groupdict():
+            stem_left = stem_left.replace(m.group(0), " ", 1)
 
     team = team_override or raw.pop("team", "") or ""
     origin.pop("team", None)
@@ -218,12 +228,16 @@ def parse(
     if raw.get("descriptor"):
         meta["descriptor"] = slugify(raw["descriptor"])
     else:
-        desc = slugify(stem)
-        # Don't repeat the incentive keyword in the descriptor; it's already its own field.
-        m = _incentive_match(stem, cfg.incentive_keywords) if origin.get("incentive") == "filename" else None
+        # Don't repeat in the descriptor what the name already says in its own fields.
+        desc = slugify(stem_left)
+        m = _incentive_match(stem_left, cfg.incentive_keywords) if origin.get("incentive") == "filename" else None
         if m:
-            desc = f"-{desc}-".replace(f"-{m[0]}-", "-", 1).strip("-")
-        meta["descriptor"] = desc
+            desc = _strip_run(desc, m[0])
+        if origin.get("campaign") == "filename" and meta.get("campaign"):
+            for key, slug in lookups.campaigns.items():
+                if slug == meta["campaign"]:
+                    desc = _strip_run(desc, key)
+        meta["descriptor"] = desc or slugify(stem)
     if not meta["descriptor"]:
         meta["descriptor"] = "asset"
 

@@ -1,7 +1,7 @@
 import pytest
 
 from creative_pipeline.config import DEFAULT_NAME_TEMPLATE as T
-from creative_pipeline.naming import (build_name, build_rel_dir, name_regex, slugify,
+from creative_pipeline.naming import (build_name, fit_descriptor, build_rel_dir, name_regex, slugify,
                                       with_collision_suffix)
 
 META = {"source_game": "drq", "target_game": "Spc", "campaign": "Summer Sale 2026",
@@ -48,3 +48,12 @@ def test_collision_suffix():
 def test_rel_dir():
     assert build_rel_dir("{campaign}/{source_game}_{target_game}/{preset_id}", META, "sq-1080") == \
         "summer-sale-2026/DRQ_SPC/sq-1080"
+
+
+def test_long_descriptor_same_for_every_size():
+    m = {**META, "descriptor": "really long name " * 20}
+    sizes = [(1080, 1080, "jpg"), (1200, 628, "jpg"), (1080, 1920, "mp4")]
+    d = fit_descriptor(T, m, sizes, 1, 150)
+    names = [build_name(T, {**m, "descriptor": d}, w, h, 1, e) for w, h, e in sizes]
+    assert all(len(n) <= 150 for n in names)
+    assert len({n.split("_")[4] for n in names}) == 1

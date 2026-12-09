@@ -12,6 +12,10 @@ Creatives/Creative Asset Master.xlsx
 
 Output names look like `DRQ_SPC_summer-sale-2026_inc_hero-shot_1080x1920_v01.jpg`.
 
+**New here? Start with [TESTING.md](TESTING.md)**. It has a sandbox of sample files, so you
+can try everything without touching real creatives. Teams sending files can use
+[docs/intake-guide.md](docs/intake-guide.md).
+
 See [docs/decisions.md](docs/decisions.md) for how v1 differs from the original
 [spec](docs/creative-pipeline-spec.md).
 
@@ -68,6 +72,11 @@ Lists files waiting for you in the **Review Queue** tab.
 creative-pipeline status
 ```
 Shows a summary of the last run.
+
+```bash
+creative-pipeline check
+```
+Audits every output: exact size, naming rules, size limits, and that originals are untouched.
 
 ```bash
 creative-pipeline missing

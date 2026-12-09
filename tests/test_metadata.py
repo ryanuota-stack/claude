@@ -39,6 +39,7 @@ def test_parse_from_filename(workspace):
     assert pr.complete, pr.missing
     assert pr.meta["incentive"] == "noninc"
     assert pr.metadata_source == "filename"
+    assert pr.meta["descriptor"] == "gameplay"  # games, campaign, incentive not repeated
 
 
 def test_unknown_goes_to_review_with_suggestions(workspace):
